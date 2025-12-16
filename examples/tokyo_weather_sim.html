@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tokyo Skies – årstider och väder</title>
+  <style>
+    :root {
+      --bg-top: #0f172a;
+      --bg-bottom: #0b1020;
+      --accent: #ff5a8a;
+      --glow: rgba(255, 90, 138, 0.4);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 20%, #1b2742 0%, #0a0f1f 55%, #050914 100%);
+      color: #e8edf5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+
+    .app {
+      width: min(1200px, 100%);
+      background: rgba(12, 18, 35, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45);
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 0;
+    }
+
+    .panel {
+      padding: 28px;
+      background: rgba(9, 13, 26, 0.8);
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(10px);
+    }
+
+    .scene {
+      position: relative;
+      min-height: 620px;
+      background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+      transition: background 400ms ease, box-shadow 400ms ease;
+      overflow: hidden;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      letter-spacing: 0.4px;
+    }
+
+    p.subtitle {
+      margin: 0 0 18px;
+      color: #9fb2d4;
+      font-size: 14px;
+    }
+
+    .control {
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      color: #cfd9ec;
+      font-size: 14px;
+      letter-spacing: 0.2px;
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: #e8edf5;
+      font-size: 15px;
+      outline: none;
+    }
+
+    input[type="range"] {
+      height: 10px;
+      -webkit-appearance: none;
+      background: linear-gradient(90deg, var(--accent), rgba(255, 255, 255, 0.35));
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 0 4px rgba(255, 90, 138, 0.2);
+    }
+
+    .readout {
+      margin-top: 6px;
+      color: #8ea2c9;
+      font-size: 13px;
+    }
+
+    .legend {
+      margin-top: 24px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: #c7d4ec;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .guide {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px dashed rgba(255, 255, 255, 0.08);
+      color: #d8e4fb;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .guide ol {
+      margin: 10px 0 0 18px;
+      padding: 0;
+      color: #c4d1ef;
+    }
+
+    .guide li { margin-bottom: 6px; }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+      color: #f4f7ff;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      transition: transform 120ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    }
+
+    .btn:hover { border-color: rgba(255, 255, 255, 0.28); box-shadow: 0 12px 30px rgba(0,0,0,0.35); }
+    .btn:active { transform: translateY(1px); }
+
+    .btn.secondary {
+      background: rgba(255, 255, 255, 0.04);
+      color: #c4d1ef;
+      border-style: dashed;
+    }
+
+    .skyline {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .gradient-haze {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 40% 20%, var(--glow), transparent 55%);
+      opacity: 0.7;
+      mix-blend-mode: screen;
+      transition: background 400ms ease;
+    }
+
+    .city {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60%;
+      background: linear-gradient(180deg, rgba(20, 32, 60, 0.1) 0%, rgba(8, 11, 20, 0.95) 80%);
+      overflow: hidden;
+    }
+
+    .building {
+      position: absolute;
+      bottom: 0;
+      width: 90px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+    }
+
+    .windows {
+      display: grid;
+      gap: 6px;
+      padding: 10px;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .window {
+      height: 10px;
+      border-radius: 3px;
+      background: rgba(255, 242, 204, 0.5);
+      box-shadow: 0 0 8px rgba(255, 217, 102, 0.35);
+    }
+
+    .tower {
+      position: absolute;
+      bottom: 0;
+      left: 52%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 320px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+      clip-path: polygon(50% 0%, 62% 12%, 58% 22%, 65% 36%, 58% 48%, 64% 60%, 56% 72%, 68% 100%, 32% 100%, 44% 72%, 36% 60%, 42% 48%, 35% 36%, 42% 22%, 38% 12%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .tower::after {
+      content: "Tokyo Tower";
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      color: rgba(255, 255, 255, 0.7);
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(4px);
+    }
+
+    .info {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(4px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .info h2 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      letter-spacing: 0.3px;
+    }
+
+    .info .meta {
+      color: #c0cee6;
+      font-size: 13px;
+      letter-spacing: 0.2px;
+    }
+
+    .temp-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f8fbff;
+      font-weight: 600;
+      margin-right: 10px;
+    }
+
+    .season-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f8fbff;
+      font-weight: 600;
+    }
+
+    .weather-icon {
+      font-size: 40px;
+      text-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    .effect-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .drop, .flake, .cloud {
+      position: absolute;
+      opacity: 0.8;
+      animation-iteration-count: infinite;
+      animation-timing-function: linear;
+    }
+
+    .drop {
+      width: 2px;
+      height: 18px;
+      background: rgba(155, 202, 255, 0.75);
+      border-radius: 50% 50% 40% 40%;
+      filter: drop-shadow(0 4px 6px rgba(80, 140, 200, 0.5));
+      animation-name: rain;
+    }
+
+    .flake {
+      width: 8px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 50%;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
+      animation-name: snow;
+    }
+
+    .cloud {
+      width: 120px;
+      height: 60px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 60px;
+      box-shadow: 30px 10px 60px rgba(0,0,0,0.18);
+      filter: blur(1px);
+      animation-name: drift;
+    }
+
+    @keyframes rain {
+      0% { transform: translateY(-40px); }
+      100% { transform: translateY(720px); }
+    }
+
+    @keyframes snow {
+      0% { transform: translateY(-40px) translateX(0); opacity: 0; }
+      15% { opacity: 0.9; }
+      100% { transform: translateY(640px) translateX(20px); opacity: 0.2; }
+    }
+
+    @keyframes drift {
+      0% { transform: translateX(-140px); }
+      100% { transform: translateX(1400px); }
+    }
+
+    .footer-note {
+      position: absolute;
+      right: 24px;
+      bottom: 20px;
+      color: #c7d4ec;
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <h1>Tokyo Skies</h1>
+      <p class="subtitle">Manipulera årstid, väder och temperatur och se hur Tokyo förändras.</p>
+
+      <div class="control">
+        <label for="season">Årstid</label>
+        <select id="season">
+          <option value="spring">Vår – sakura-toner</option>
+          <option value="summer">Sommar – varma kvällar</option>
+          <option value="autumn">Höst – gyllene skymning</option>
+          <option value="winter">Vinter – klar luft</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="weather">Väderläge</label>
+        <select id="weather">
+          <option value="sunny">Soligt</option>
+          <option value="cloudy">Molnigt</option>
+          <option value="rainy">Regn</option>
+          <option value="snowy">Snö</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="temperature">Temperatur</label>
+        <input type="range" id="temperature" min="-10" max="40" value="18" />
+        <div class="readout" id="temp-readout">18°C – mild kväll</div>
+      </div>
+
+      <div class="legend">
+        <strong>Tips:</strong>
+        <ul>
+          <li>Välj årstid för att ändra himlens färgtoner.</li>
+          <li>Väderläget lägger till moln, regn eller snöpartiklar.</li>
+          <li>Temperaturen färgar glöden över staden – kyligt blått till varmt rosa.</li>
+        </ul>
+      </div>
+
+      <div class="guide">
+        <strong>Så här använder du:</strong>
+        <ol>
+          <li>Öppna filen <code>examples/tokyo_weather_sim.html</code> direkt i din webbläsare.</li>
+          <li>Justera <em>Årstid</em>, <em>Väderläge</em> och <em>Temperatur</em> för att simulera olika scenarier.</li>
+          <li>Stäng av eller ändra läge när som helst – allt sker i realtid utan extra verktyg.</li>
+        </ol>
+        <div class="actions">
+          <button class="btn" id="demo-btn">Starta demo som auto-spelar</button>
+          <button class="btn secondary" id="reset-btn">Återställ till utgångsläge</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="scene" id="scene">
+      <div class="gradient-haze" id="haze"></div>
+      <div class="skyline">
+        <div class="info" id="info">
+          <div class="temp-badge" id="temp-badge">18°C</div>
+          <div class="season-tag" id="season-tag">Vår • Soligt</div>
+          <div class="meta">Tokyo • Shiba-koen</div>
+        </div>
+        <div class="city" id="city">
+          <div class="tower"></div>
+          <div class="building" style="left: 8%; height: 260px;">
+            <div class="windows"></div>
+          </div>
+          <div class="building" style="left: 18%; height: 220px; width: 70px;">
+            <div class="windows"></div>
+          </div>
+          <div class="building" style="left: 30%; height: 280px; width: 120px;">
+            <div class="windows"></div>
+          </div>
+          <div class="building" style="left: 70%; height: 240px; width: 110px;">
+            <div class="windows"></div>
+          </div>
+          <div class="building" style="left: 82%; height: 300px; width: 90px;">
+            <div class="windows"></div>
+          </div>
+        </div>
+      </div>
+      <div class="effect-layer" id="effects"></div>
+      <div class="footer-note">Manipulera kontrollerna för att se Tokyo i alla lägen.</div>
+    </div>
+  </div>
+
+  <script>
+    const season = document.getElementById('season');
+    const weather = document.getElementById('weather');
+    const temperature = document.getElementById('temperature');
+    const readout = document.getElementById('temp-readout');
+    const tempBadge = document.getElementById('temp-badge');
+    const seasonTag = document.getElementById('season-tag');
+    const scene = document.getElementById('scene');
+    const haze = document.getElementById('haze');
+    const effects = document.getElementById('effects');
+    const demoButton = document.getElementById('demo-btn');
+    const resetButton = document.getElementById('reset-btn');
+
+    const defaultState = { season: 'spring', weather: 'sunny', temp: 18 };
+
+    const demoTimeline = [
+      { season: 'spring', weather: 'sunny', temp: 16 },
+      { season: 'summer', weather: 'rainy', temp: 28 },
+      { season: 'autumn', weather: 'cloudy', temp: 14 },
+      { season: 'winter', weather: 'snowy', temp: -3 },
+      { season: 'summer', weather: 'sunny', temp: 32 },
+      { season: 'autumn', weather: 'rainy', temp: 10 }
+    ];
+
+    let demoInterval = null;
+    let demoIndex = 0;
+
+    const seasonStyles = {
+      spring: {
+        label: 'Vår',
+        gradient: ['#2a3f85', '#1a1f3c'],
+        accent: '#ff91c7',
+        glow: 'rgba(255, 145, 199, 0.4)'
+      },
+      summer: {
+        label: 'Sommar',
+        gradient: ['#194a94', '#0a1a3b'],
+        accent: '#ffa24c',
+        glow: 'rgba(255, 162, 76, 0.42)'
+      },
+      autumn: {
+        label: 'Höst',
+        gradient: ['#8f3d6d', '#1f1530'],
+        accent: '#ff7e5f',
+        glow: 'rgba(255, 126, 95, 0.45)'
+      },
+      winter: {
+        label: 'Vinter',
+        gradient: ['#1f2f6f', '#0a142c'],
+        accent: '#6ed0ff',
+        glow: 'rgba(110, 208, 255, 0.42)'
+      }
+    };
+
+    const weatherStyles = {
+      sunny: { icon: '☀️', label: 'Soligt', effect: 'none' },
+      cloudy: { icon: '☁️', label: 'Molnigt', effect: 'clouds' },
+      rainy: { icon: '🌧️', label: 'Regn', effect: 'rain' },
+      snowy: { icon: '❄️', label: 'Snö', effect: 'snow' }
+    };
+
+    function createWindows(building) {
+      const grid = building.querySelector('.windows');
+      const total = 18;
+      const brightness = [0.3, 0.6, 0.8, 1];
+      for (let i = 0; i < total; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'window';
+        const level = brightness[Math.floor(Math.random() * brightness.length)];
+        cell.style.opacity = level;
+        grid.appendChild(cell);
+      }
+    }
+
+    function setSeasonTone(name) {
+      const config = seasonStyles[name];
+      document.documentElement.style.setProperty('--bg-top', config.gradient[0]);
+      document.documentElement.style.setProperty('--bg-bottom', config.gradient[1]);
+      document.documentElement.style.setProperty('--accent', config.accent);
+      document.documentElement.style.setProperty('--glow', config.glow);
+    }
+
+    function updateTempReadout(value) {
+      let description = 'mild kväll';
+      if (value <= -2) description = 'isig natt';
+      else if (value <= 5) description = 'kall bris';
+      else if (value <= 15) description = 'frisk luft';
+      else if (value <= 25) description = 'ljum värme';
+      else description = 'het sommar';
+      readout.textContent = `${value}°C – ${description}`;
+      tempBadge.textContent = `${value}°C`;
+    }
+
+    function makeRain() {
+      const drops = Array.from({ length: 80 }, (_, i) => {
+        const drop = document.createElement('span');
+        drop.className = 'drop';
+        drop.style.left = `${Math.random() * 100}%`;
+        drop.style.animationDuration = `${0.9 + Math.random() * 0.6}s`;
+        drop.style.animationDelay = `${Math.random()}s`;
+        return drop;
+      });
+      return drops;
+    }
+
+    function makeSnow() {
+      const flakes = Array.from({ length: 70 }, () => {
+        const flake = document.createElement('span');
+        flake.className = 'flake';
+        flake.style.left = `${Math.random() * 100}%`;
+        flake.style.animationDuration = `${4 + Math.random() * 3}s`;
+        flake.style.animationDelay = `${Math.random() * 2}s`;
+        flake.style.transform = `translateY(-40px) translateX(${Math.random() * 20}px)`;
+        return flake;
+      });
+      return flakes;
+    }
+
+    function makeClouds() {
+      const clouds = Array.from({ length: 6 }, (_, i) => {
+        const cloud = document.createElement('span');
+        cloud.className = 'cloud';
+        cloud.style.top = `${8 + i * 12}%`;
+        cloud.style.left = `${-120 + i * 40}px`;
+        cloud.style.animationDuration = `${18 + i * 3}s`;
+        cloud.style.opacity = `${0.3 + Math.random() * 0.2}`;
+        return cloud;
+      });
+      return clouds;
+    }
+
+    function applyWeatherEffect(mode) {
+      effects.innerHTML = '';
+      if (mode === 'rainy') makeRain().forEach(el => effects.appendChild(el));
+      if (mode === 'snowy') makeSnow().forEach(el => effects.appendChild(el));
+      if (mode === 'cloudy') makeClouds().forEach(el => effects.appendChild(el));
+    }
+
+    function updateScene() {
+      const s = season.value;
+      const w = weather.value;
+      const temp = parseInt(temperature.value, 10);
+
+      setSeasonTone(s);
+      updateTempReadout(temp);
+      applyWeatherEffect(w);
+
+      const seasonLabel = seasonStyles[s].label;
+      const weatherLabel = weatherStyles[w].label;
+      const weatherIcon = weatherStyles[w].icon;
+      seasonTag.textContent = `${seasonLabel} • ${weatherLabel}`;
+      seasonTag.style.borderColor = seasonStyles[s].glow;
+      seasonTag.style.boxShadow = `0 0 14px ${seasonStyles[s].glow}`;
+
+      scene.style.boxShadow = `0 20px 80px ${seasonStyles[s].glow}`;
+      haze.style.background = `radial-gradient(circle at 40% 18%, ${seasonStyles[s].glow}, transparent 60%)`;
+
+      const tempTone = Math.max(0, Math.min(1, (temp + 10) / 50));
+      const cold = 'rgba(110, 208, 255, 0.55)';
+      const warm = seasonStyles[s].glow;
+      scene.style.setProperty('--glow', `linear-gradient(90deg, ${cold}, ${warm})`);
+      document.querySelector('.gradient-haze').style.opacity = `${0.55 + tempTone * 0.2}`;
+
+      const info = document.getElementById('info');
+      info.querySelector('div.temp-badge').style.borderColor = seasonStyles[s].accent;
+      info.querySelector('div.temp-badge').style.boxShadow = `0 0 20px ${seasonStyles[s].glow}`;
+
+      const iconHolder = document.querySelector('.weather-icon');
+      if (iconHolder) iconHolder.remove();
+      const icon = document.createElement('div');
+      icon.className = 'weather-icon';
+      icon.textContent = weatherIcon;
+      info.appendChild(icon);
+    }
+
+    function setState({ season: seasonValue, weather: weatherValue, temp }) {
+      season.value = seasonValue;
+      weather.value = weatherValue;
+      temperature.value = temp;
+      updateScene();
+    }
+
+    function toggleDemo() {
+      if (demoInterval) {
+        clearInterval(demoInterval);
+        demoInterval = null;
+        demoButton.textContent = 'Starta demo som auto-spelar';
+        demoButton.classList.remove('secondary');
+        return;
+      }
+
+      demoButton.textContent = 'Stoppa demo';
+      demoButton.classList.add('secondary');
+      demoIndex = 0;
+      setState(demoTimeline[demoIndex % demoTimeline.length]);
+      demoIndex++;
+      demoInterval = setInterval(() => {
+        setState(demoTimeline[demoIndex % demoTimeline.length]);
+        demoIndex++;
+      }, 2600);
+    }
+
+    function resetScene() {
+      if (demoInterval) toggleDemo();
+      setState(defaultState);
+    }
+
+    document.querySelectorAll('.building').forEach(createWindows);
+    season.addEventListener('change', updateScene);
+    weather.addEventListener('change', updateScene);
+    temperature.addEventListener('input', updateScene);
+    demoButton.addEventListener('click', toggleDemo);
+    resetButton.addEventListener('click', resetScene);
+
+    updateScene();
+  </script>
+</body>
+</html>
